@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Squat Depth Detector</title>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils"></script>
+  <style>
+    #status-box {
+      position: absolute; width: 100%; top: 20px; text-align: center;
+      font-size: 30px; font-family: Arial; font-weight: bold;
+    }
+    .deep { color: #00FF00; } /* Hijau jika dalam */
+    .high { color: #FF0000; } /* Merah jika kurang rendah */
+  </style>
+</head>
+<body>
+  <div id="status-box">DEPTH: <span id="depth-text" class="high">KURANG RENDAH</span></div>
+  <video id="input_video" style="width: 100%; height: auto;"></video>
+  
+  <script>
+    const videoElement = document.getElementById('input_video');
+    const depthText = document.getElementById('depth-text');
+    const beep = new Audio('https://www.soundjay.com/buttons/beep-07a.mp3'); // Link suara beep
+
+    function onResults(results) {
+      if (!results.poseLandmarks) return;
+
+      // Titik 24 = Panggul Kiri (Left Hip), Titik 26 = Lutut Kiri (Left Knee)
+      // Gunakan sisi kiri sebagai asumsi pengguna berdiri menyamping ke kiri
+      const hip = results.poseLandmarks[24];
+      const knee = results.poseLandmarks[26];
+
+      // Dalam koordinat MediaPipe, Y bertambah ke bawah (0 di atas, 1 di bawah)
+      // Jadi jika Y Hip > Y Knee, berarti Hip lebih rendah dari Knee.
+      if (hip.y > knee.y) {
+        if (depthText.innerText !== "DEEP SQUAT!") {
+            depthText.innerText = "DEEP SQUAT!";
+            depthText.className = "deep";
+            beep.play(); // Bunyi saat mencapai kedalaman
+        }
+      } else {
+        depthText.innerText = "KURANG RENDAH";
+        depthText.className = "high";
+      }
+    }
+
+    const pose = new Pose({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`});
+    pose.onResults(onResults);
+
+    const camera = new Camera(videoElement, {
+      onFrame: async () => { await pose.send({image: videoElement}); },
+      width: 640, height: 480
+    });
+    camera.start();
+  </script>
+</body>
+</html>
